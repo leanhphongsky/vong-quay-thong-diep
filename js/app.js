@@ -1142,7 +1142,13 @@ function openCompanionTab(tabName) {
 
   // Pin the starting height first (no jump), then tween explicitly to the target height.
   card.style.overflow = 'hidden';
-  card.style.maxHeight = saved.maxHeight;
+  // The growing target can be taller than the normal viewport cap. Keep the
+  // cap released for the tween, otherwise CSS clamps the height on frame one.
+  card.style.maxHeight = 'none';
+  if (layout) {
+    layout.style.height = 'auto';
+    layout.style.maxHeight = 'none';
+  }
   card.style.height = from + 'px';
   void card.offsetHeight;
   const growing = to > from;
