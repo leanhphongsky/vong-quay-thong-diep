@@ -1,19 +1,20 @@
 /**
- * Rain Glass Background Engine — Ported from Kokonut UI (@dorianbaffier)
- * WebGL2 Shaders + Dynamic Rain Droplets + Interactive Glass Wipe Effect
+ * Rain Glass Background Engine v2.0 — Offline-Ready WebGL2 + Pause/Resume Lifecycle
+ * - Uses local images/rainglass-bg.webp (100% offline capable, calm high-contrast fog grade)
+ * - Supports pause() / resume() so inactive background consumes 0% GPU
+ * - Respects prefers-reduced-motion
  */
 
 (function (global) {
-  const DEFAULT_SRC =
-    "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=1800&q=80&auto=format&fit=crop";
+  const DEFAULT_SRC = 'images/rainglass-bg.webp';
 
-  const WATER_SCALE = 0.75;
+  const WATER_SCALE = 0.72;
   const FOG_SCALE = 0.5;
-  const MAX_DROPS = 140;
+  const MAX_DROPS = 115;
   const RUN_AT = 7.5;
-  const FOG_BACK = 9;
+  const FOG_BACK = 9.5;
   const FOG_STEP = 0.25;
-  const FOG = 0.6;
+  const FOG = 0.72;
   const WIPE_WIDTH = 64;
 
   const VERTEX = `#version 300 es
@@ -72,21 +73,21 @@ void main() {
   float clear = texture(uClear, uv).r;
 
   vec3 soft = mix(scene(uv, 5.0), uFog, uFogAmount);
-  vec3 glass = mix(soft, scene(uv, 0.6), clear);
+  vec3 glass = mix(soft, scene(uv, 0.6), clear * 0.85);
 
   vec2 aspect = vec2(uRes.y / uRes.x, 1.0);
-  vec2 bent = uv + vec2(-n.x, n.y) * aspect * 0.07 * (0.5 + thick);
-  vec3 drop = mix(scene(bent, 0.4), soft, 0.18);
-  drop *= mix(0.8, 1.05, smoothstep(0.0, 0.6, thick));
-  drop += shine(n, thick) * 0.55;
+  vec2 bent = uv + vec2(-n.x, n.y) * aspect * 0.065 * (0.5 + thick);
+  vec3 drop = mix(scene(bent, 0.4), soft, 0.22);
+  drop *= mix(0.84, 1.04, smoothstep(0.0, 0.6, thick));
+  drop += shine(n, thick) * 0.42;
   float a = smoothstep(0.02, 0.18, thick);
   vec3 col = mix(glass, drop, a);
 
   vec2 mn;
   float m = mist(vec2(uv.x, 1.0 - uv.y) * uRes, mn) * (1.0 - clear);
-  vec3 bead = mix(glass, scene(uv - mn * 0.004, 1.0), 0.5);
-  bead = bead * mix(0.92, 1.06, m) + shine(mn, m) * 0.35;
-  col = mix(col, bead, smoothstep(0.05, 0.4, m) * (1.0 - a) * 0.75);
+  vec3 bead = mix(glass, scene(uv - mn * 0.004, 1.0), 0.45);
+  bead = bead * mix(0.94, 1.05, m) + shine(mn, m) * 0.28;
+  col = mix(col, bead, smoothstep(0.05, 0.4, m) * (1.0 - a) * 0.7);
 
   o = vec4(col, 1.0);
 }`;
@@ -113,10 +114,10 @@ void main() {
 
   function dropSprite() {
     const size = 64;
-    const canvas = document.createElement("canvas");
+    const canvas = document.createElement('canvas');
     canvas.width = size;
     canvas.height = size;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext('2d');
     if (!ctx) return canvas;
     const image = ctx.createImageData(size, size);
     for (let y = 0; y < size; y++) {
@@ -144,17 +145,7 @@ void main() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA,
-      1,
-      1,
-      0,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      new Uint8Array([128, 128, 0, 255])
-    );
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 0, 255]));
     return tex;
   }
 
@@ -166,19 +157,14 @@ void main() {
 
     gl.attachShader(program, vertex);
     gl.attachShader(program, fragment);
-    gl.bindAttribLocation(program, 0, "aPos");
+    gl.bindAttribLocation(program, 0, 'aPos');
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
 
     const at = (name) => gl.getUniformLocation(program, name);
-
     const quad = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, quad);
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
-      gl.STATIC_DRAW
-    );
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
@@ -186,72 +172,47 @@ void main() {
     const sceneTex = texture(gl, 0);
     const waterTex = texture(gl, 1);
     const clearTex = texture(gl, 2);
-    let imageAspect = 1;
+    let imageAspect = 1.6;
 
     gl.useProgram(program);
-    gl.uniform1i(at("uScene"), 0);
-    gl.uniform1i(at("uWater"), 1);
-    gl.uniform1i(at("uClear"), 2);
-    gl.uniform4f(at("uCover"), 1, 1, 0, 0);
+    gl.uniform1i(at('uScene'), 0);
+    gl.uniform1i(at('uWater'), 1);
+    gl.uniform1i(at('uClear'), 2);
+    gl.uniform4f(at('uCover'), 1, 1, 0, 0);
 
     const setCover = (cssW, cssH) => {
       const ratio = cssW / cssH / imageAspect;
       const sx = ratio > 1 ? 1 : ratio;
       const sy = ratio > 1 ? 1 / ratio : 1;
-      gl.uniform4f(at("uCover"), sx, sy, 0.5 - sx / 2, 0.5 - sy / 2);
+      gl.uniform4f(at('uCover'), sx, sy, 0.5 - sx / 2, 0.5 - sy / 2);
     };
 
     return {
       resize: (w, h, cssW, cssH) => {
         gl.viewport(0, 0, w, h);
-        gl.uniform2f(at("uRes"), cssW, cssH);
+        gl.uniform2f(at('uRes'), cssW, cssH);
       },
       setScene: (image, cssW, cssH) => {
         imageAspect = image.naturalWidth / image.naturalHeight;
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, sceneTex);
-        gl.texImage2D(
-          gl.TEXTURE_2D,
-          0,
-          gl.RGBA,
-          gl.RGBA,
-          gl.UNSIGNED_BYTE,
-          image
-        );
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
         gl.generateMipmap(gl.TEXTURE_2D);
-        gl.texParameteri(
-          gl.TEXTURE_2D,
-          gl.TEXTURE_MIN_FILTER,
-          gl.LINEAR_MIPMAP_LINEAR
-        );
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
         setCover(cssW, cssH);
       },
       setCover,
       setFog: (rgb, amount) => {
-        gl.uniform3f(at("uFog"), rgb[0], rgb[1], rgb[2]);
-        gl.uniform1f(at("uFogAmount"), amount);
+        gl.uniform3f(at('uFog'), rgb[0], rgb[1], rgb[2]);
+        gl.uniform1f(at('uFogAmount'), amount);
       },
       upload: (water, clear) => {
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, waterTex);
-        gl.texImage2D(
-          gl.TEXTURE_2D,
-          0,
-          gl.RGBA,
-          gl.RGBA,
-          gl.UNSIGNED_BYTE,
-          water
-        );
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, water);
         gl.activeTexture(gl.TEXTURE2);
         gl.bindTexture(gl.TEXTURE_2D, clearTex);
-        gl.texImage2D(
-          gl.TEXTURE_2D,
-          0,
-          gl.RGBA,
-          gl.RGBA,
-          gl.UNSIGNED_BYTE,
-          clear
-        );
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, clear);
       },
       draw: () => {
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -272,9 +233,9 @@ void main() {
     return {
       x: Math.random() * width,
       y: Math.random() * height * 0.95,
-      r: 2.5 + Math.random() ** 2 * 6,
+      r: 2.5 + Math.random() ** 2 * 5.8,
       vy: 0,
-      drift: (Math.random() - 0.5) * 0.6,
+      drift: (Math.random() - 0.5) * 0.5,
       trail: 0,
     };
   }
@@ -283,12 +244,8 @@ void main() {
     for (const other of drops) {
       if (other === d || other.r <= 0) continue;
       const reach = (d.r + other.r) * 0.8;
-      if (
-        Math.abs(other.x - d.x) < reach &&
-        Math.abs(other.y - d.y) < reach &&
-        Math.hypot(other.x - d.x, other.y - d.y) < reach
-      ) {
-        d.r = Math.min(16, Math.hypot(d.r, other.r * 0.9));
+      if (Math.abs(other.x - d.x) < reach && Math.abs(other.y - d.y) < reach && Math.hypot(other.x - d.x, other.y - d.y) < reach) {
+        d.r = Math.min(15, Math.hypot(d.r, other.r * 0.9));
         other.r = 0;
       }
     }
@@ -298,11 +255,11 @@ void main() {
     const fresh = [];
     for (const d of drops) {
       if (d.r < RUN_AT) continue;
-      const pull = 140 + d.r * 22;
+      const pull = 135 + d.r * 20;
       d.vy += (pull - d.vy) * Math.min(1, dt * (Math.random() < 0.06 ? 0.4 : 3));
       const dy = d.vy * dt;
       d.y += dy;
-      d.x += d.drift * dy * 0.25 + (Math.random() - 0.5) * 0.4;
+      d.x += d.drift * dy * 0.25 + (Math.random() - 0.5) * 0.35;
       d.trail += dy;
 
       clear.beginPath();
@@ -322,16 +279,14 @@ void main() {
         });
       }
       swallow(d, drops);
-      if (d.y - d.r > height) {
-        d.r = 0;
-      }
+      if (d.y - d.r > height) d.r = 0;
     }
     return fresh;
   }
 
   function paintWater(ctx, drops, sprite, width, height) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "rgb(128, 128, 0)";
+    ctx.fillStyle = 'rgb(128, 128, 0)';
     ctx.fillRect(0, 0, width * WATER_SCALE, height * WATER_SCALE);
     ctx.setTransform(WATER_SCALE, 0, 0, WATER_SCALE, 0, 0);
     for (const d of drops) {
@@ -344,28 +299,22 @@ void main() {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return null;
 
-    const gl = canvas.getContext("webgl2", {
-      alpha: false,
-      antialias: false,
-      depth: false,
-    });
-    if (!gl) {
-      console.warn("WebGL2 not supported on this browser.");
-      return null;
-    }
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false });
+    if (!gl) return null;
 
-    const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     const pane = createPane(gl);
-    const waterCanvas = document.createElement("canvas");
-    const clearCanvas = document.createElement("canvas");
-    const water = waterCanvas.getContext("2d");
-    const clear = clearCanvas.getContext("2d");
+    const waterCanvas = document.createElement('canvas');
+    const clearCanvas = document.createElement('canvas');
+    const water = waterCanvas.getContext('2d');
+    const clear = clearCanvas.getContext('2d');
 
     if (!pane || !water || !clear) return null;
 
     const src = options.src || DEFAULT_SRC;
-    const rain = options.rain !== undefined ? options.rain : 0.6;
-    const interactive = options.interactive !== undefined ? options.interactive : true;
+    const rain = options.rain !== undefined ? options.rain : 0.55;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const interactive = (options.interactive !== false) && !reduceMotion;
 
     const sprite = dropSprite();
     let drops = [];
@@ -373,15 +322,18 @@ void main() {
     let height = 0;
     let raf = 0;
     let last = 0;
-    let visible = true;
+    let visible = !document.hidden;
+    let paused = options.autoStart === false;
     let spawn = 0;
     let fogClock = 0;
     const hand = { down: false, x: 0, y: 0 };
 
     const updateFogColor = () => {
-      const isDark = document.documentElement.classList.contains("dark");
-      const fogHex = isDark ? "#14181b" : "#e9edef";
-      pane.setFog(toRgb(fogHex, probe), FOG);
+      const isDark = document.documentElement.classList.contains('dark');
+      // Tăng độ dịu sương mù ở cả Light & Dark Mode để nội dung chữ bên trên luôn đạt tương phản cao
+      const fogHex = isDark ? '#0B0F17' : '#F6F1EA';
+      const fogAmt = isDark ? 0.72 : 0.84;
+      pane.setFog(toRgb(fogHex, probe), fogAmt);
     };
 
     const render = () => {
@@ -397,7 +349,7 @@ void main() {
       height = h;
       if (width < 2 || height < 2) return;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       pane.resize(canvas.width, canvas.height, width, height);
@@ -408,11 +360,11 @@ void main() {
       clearCanvas.width = Math.round(width * FOG_SCALE);
       clearCanvas.height = Math.round(height * FOG_SCALE);
 
-      clear.fillStyle = "black";
+      clear.fillStyle = 'black';
       clear.fillRect(0, 0, clearCanvas.width, clearCanvas.height);
 
       if (drops.length === 0) {
-        const settled = Math.round(20 + rain * 40);
+        const settled = Math.round(20 + rain * 36);
         for (let i = 0; i < settled; i++) {
           const d = rainDrop(width, height);
           d.r = Math.min(d.r, RUN_AT - 0.5);
@@ -424,18 +376,18 @@ void main() {
 
     const frame = (now) => {
       raf = 0;
-      if (!visible) return;
+      if (!visible || paused || reduceMotion) return;
       const dt = Math.min((now - (last || now - 16)) / 1000, 1 / 20);
       last = now;
 
-      spawn += dt * (4 + rain * 22);
+      spawn += dt * (3.5 + rain * 18);
       while (spawn > 1) {
         spawn -= 1;
         if (drops.length < MAX_DROPS) {
           drops.push(rainDrop(width, height));
         } else {
           const d = drops[Math.floor(Math.random() * drops.length)];
-          d.r = Math.min(14, d.r + 1.2);
+          d.r = Math.min(14, d.r + 1.1);
         }
       }
       const fresh = stepDrops(drops, dt, height, clear);
@@ -443,9 +395,9 @@ void main() {
 
       fogClock += dt;
       if (fogClock > FOG_STEP) {
-        clear.fillStyle = `rgba(0, 0, 0, ${(fogClock / FOG_BACK) * 2.4})`;
+        clear.fillStyle = `rgba(0, 0, 0, ${(fogClock / FOG_BACK) * 2.2})`;
         clear.fillRect(0, 0, clearCanvas.width, clearCanvas.height);
-        clear.fillStyle = "white";
+        clear.fillStyle = 'white';
         fogClock = 0;
       }
       render();
@@ -453,7 +405,7 @@ void main() {
     };
 
     const start = () => {
-      if (!raf && visible) {
+      if (!raf && visible && !paused && !reduceMotion) {
         last = 0;
         raf = requestAnimationFrame(frame);
       }
@@ -461,24 +413,21 @@ void main() {
 
     updateFogColor();
     build();
-    canvas.style.opacity = "1";
-    start();
+    canvas.style.opacity = '1';
 
     const image = new Image();
-    image.crossOrigin = "anonymous";
-    image.decoding = "async";
+    image.decoding = 'async';
     image.onload = () => {
       pane.setScene(image, width, height);
       render();
     };
     image.src = src;
 
-    window.addEventListener("resize", build);
+    window.addEventListener('resize', build);
 
-    // Lau sương kính mờ khi rê ngón tay hoặc giữ chuột
     const wipe = (x, y) => {
-      clear.strokeStyle = "white";
-      clear.lineCap = "round";
+      clear.strokeStyle = 'white';
+      clear.lineCap = 'round';
       clear.lineWidth = WIPE_WIDTH * FOG_SCALE;
       clear.beginPath();
       clear.moveTo(hand.x * FOG_SCALE, hand.y * FOG_SCALE);
@@ -487,16 +436,15 @@ void main() {
 
       const reach = WIPE_WIDTH / 2;
       for (const d of drops) {
-        if (Math.hypot(d.x - x, d.y - y) < reach + d.r * 0.5) {
-          d.r = 0;
-        }
+        if (Math.hypot(d.x - x, d.y - y) < reach + d.r * 0.5) d.r = 0;
       }
       hand.x = x;
       hand.y = y;
     };
 
     const onPointerDown = (e) => {
-      if (e.target.closest("button, a, input, textarea, .icon-btn, .nav-tab-btn, .wheel-canvas")) {
+      if (paused) return;
+      if (e.target.closest('button, a, input, textarea, select, label, .icon-btn, .morphic-navbar, .wheel-canvas, .modal-card, .letter-sheet-card, .drawer-sheet')) {
         return;
       }
       hand.down = true;
@@ -507,46 +455,63 @@ void main() {
     };
 
     const onPointerMove = (e) => {
-      if (hand.down) {
-        wipe(e.clientX, e.clientY);
-      }
+      if (!paused && hand.down) wipe(e.clientX, e.clientY);
     };
 
-    const onPointerUp = () => {
-      hand.down = false;
-    };
+    const onPointerUp = () => { hand.down = false; };
 
     if (interactive) {
-      window.addEventListener("pointerdown", onPointerDown);
-      window.addEventListener("pointermove", onPointerMove);
-      window.addEventListener("pointerup", onPointerUp);
-      window.addEventListener("pointercancel", onPointerUp);
+      window.addEventListener('pointerdown', onPointerDown);
+      window.addEventListener('pointermove', onPointerMove, { passive: true });
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerUp);
     }
 
     const themeObserver = new MutationObserver(() => {
       updateFogColor();
+      if (!paused) render();
     });
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
-    document.addEventListener("visibilitychange", () => {
-      visible = document.visibilityState === "visible";
+    const onVis = () => {
+      visible = document.visibilityState === 'visible';
       if (visible) start();
-    });
+    };
+    document.addEventListener('visibilitychange', onVis);
+
+    if (!paused) start();
 
     return {
-      destroy: () => {
-        cancelAnimationFrame(raf);
-        window.removeEventListener("resize", build);
-        if (interactive) {
-          window.removeEventListener("pointerdown", onPointerDown);
-          window.removeEventListener("pointermove", onPointerMove);
-          window.removeEventListener("pointerup", onPointerUp);
-          window.removeEventListener("pointercancel", onPointerUp);
+      pause: () => {
+        paused = true;
+        hand.down = false;
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
         }
+      },
+      resume: () => {
+        if (!paused) return;
+        paused = false;
+        updateFogColor();
+        build();
+        start();
+      },
+      updateFog: updateFogColor,
+      destroy: () => {
+        paused = true;
+        if (raf) cancelAnimationFrame(raf);
+        window.removeEventListener('resize', build);
+        if (interactive) {
+          window.removeEventListener('pointerdown', onPointerDown);
+          window.removeEventListener('pointermove', onPointerMove);
+          window.removeEventListener('pointerup', onPointerUp);
+          window.removeEventListener('pointercancel', onPointerUp);
+        }
+        document.removeEventListener('visibilitychange', onVis);
         themeObserver.disconnect();
         pane.destroy();
       },
-      updateFog: updateFogColor,
     };
   }
 

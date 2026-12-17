@@ -5,6 +5,16 @@ node_modules/
 .env
 .env.local
 
+# Local handoff contains private account information
+HANDOFF-CODEX.md
+
+# Raw source artwork duplicate & React UI reference drafts
+Thông điệp/
+components/
+kokonut_raw/
+scripts/
+.taste-skill/
+
 # OS files
 .DS_Store
 Thumbs.db

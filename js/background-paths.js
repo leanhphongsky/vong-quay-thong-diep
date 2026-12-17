@@ -1,26 +1,24 @@
 /**
- * Background Paths Engine — Ported from Kokonut UI (@dorianbaffier)
- * Vanilla JavaScript High-Performance Canvas Implementation
+ * Background Paths Engine v2.0 — Calm Silk Waves
  * Features:
- * - Fluid ribbon wave calculation across 3 depth layers
- * - Smooth entrance stroke stagger
- * - Cursor proximity deflection (parting lines)
- * - Auto theme color adaptation (Light & Dark modes)
- * - DevicePixelRatio crisp rendering
+ * - Fluid 3-layer ribbon wave rendering
+ * - Explicit pause() / resume() lifecycle so inactive canvases consume 0% CPU/GPU
+ * - Respects prefers-reduced-motion (renders calm still frame)
+ * - Auto theme & topic color adaptation
  */
 
 (function (global) {
-  const SAMPLES = 64;
+  const SAMPLES = 56;
   const OVERSCAN = 0.06;
-  const DRAW_MS = 1400;
-  const DRAW_STAGGER_MS = 40;
-  const PART_RADIUS = 150;
-  const PART_PUSH = 56;
+  const DRAW_MS = 1200;
+  const DRAW_STAGGER_MS = 35;
+  const PART_RADIUS = 140;
+  const PART_PUSH = 42;
 
   const LAYERS = [
-    { width: 1, opacity: 0.18, phase: 0.6, pace: 0.7, part: 0.45 },
-    { width: 1.3, opacity: 0.28, phase: 0.3, pace: 0.85, part: 0.75 },
-    { width: 1.6, opacity: 0.42, phase: 0, pace: 1, part: 1 },
+    { width: 1,   opacity: 0.14, phase: 0.6, pace: 0.55, part: 0.4 },
+    { width: 1.25, opacity: 0.22, phase: 0.3, pace: 0.7,  part: 0.7 },
+    { width: 1.5, opacity: 0.30, phase: 0,   pace: 0.85, part: 0.9 },
   ];
 
   const EASE_OUT = (t) => 1 - Math.pow(1 - t, 3);
@@ -31,22 +29,16 @@
     const center =
       frame.height * 0.5 +
       shape.slope * (x - frame.width / 2) +
-      band *
-        0.1 *
-        Math.sin(Math.PI * 2 * (0.75 * u + 0.1) + layer.phase + t * 0.35);
-    const turn = 0.22 + 0.09 * Math.sin(t * 0.21 + layer.phase);
-    const breathe = 0.3 * Math.sin(t * 0.5 + s * 4 + layer.phase);
-    const twist = Math.cos(
-      Math.PI * (u - turn) + s * (0.6 + breathe) + layer.phase
-    );
+      band * 0.09 * Math.sin(Math.PI * 2 * (0.75 * u + 0.1) + layer.phase + t * 0.28);
+    const turn = 0.22 + 0.08 * Math.sin(t * 0.18 + layer.phase);
+    const breathe = 0.26 * Math.sin(t * 0.42 + s * 4 + layer.phase);
+    const twist = Math.cos(Math.PI * (u - turn) + s * (0.6 + breathe) + layer.phase);
     return center + s * shape.spread * band * twist;
   }
 
   function part(x, y, frame, strength) {
     const { pointer } = frame;
-    if (pointer.amount < 0.001) {
-      return y;
-    }
+    if (pointer.amount < 0.001) return y;
     const dx = x - pointer.x;
     const dy = y - pointer.y;
     const falloff = Math.exp(-(dx * dx + dy * dy) / (PART_RADIUS * PART_RADIUS));
@@ -56,10 +48,11 @@
 
   function drawLines(ctx, frame, shape, color) {
     const { width, height } = frame;
+    if (width < 2 || height < 2) return;
     ctx.clearRect(0, 0, width, height);
     ctx.strokeStyle = color;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
 
     const band = Math.min(height, width * 1.15);
     const perLayer = Math.max(1, Math.round(shape.count / LAYERS.length));
@@ -70,9 +63,7 @@
       ctx.lineWidth = layer.width;
       for (let i = 0; i < perLayer; i++) {
         const drawn = frame.drawn[layerIndex * perLayer + i] !== undefined ? frame.drawn[layerIndex * perLayer + i] : 1;
-        if (drawn <= 0) {
-          continue;
-        }
+        if (drawn <= 0) continue;
         const s = perLayer === 1 ? 0 : i / (perLayer - 1) - 0.5;
         const last = Math.max(1, Math.ceil(SAMPLES * drawn));
         for (let k = 0; k <= last; k++) {
@@ -101,21 +92,22 @@
   function initBackgroundPaths(canvasId, options = {}) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return null;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    const count = options.count || 42;
-    const spread = options.spread !== undefined ? options.spread : 1;
+    const isMobile = window.innerWidth < 768;
+    const count = options.count || (isMobile ? 24 : 36);
+    const spread = options.spread !== undefined ? options.spread : 0.92;
     const angle = options.angle !== undefined ? options.angle : -8;
-    const speed = options.speed !== undefined ? options.speed : 1;
-    const interactive = options.interactive !== undefined ? options.interactive : true;
+    const speed = options.speed !== undefined ? options.speed : 0.55;
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const shape = {
       count,
       spread,
       slope: Math.tan((angle * Math.PI) / 180),
-      interactive: interactive && !reduceMotion,
+      interactive: (options.interactive !== false) && finePointer && !reduceMotion,
     };
 
     const perLayer = Math.max(1, Math.round(count / LAYERS.length));
@@ -123,29 +115,27 @@
     const frame = {
       width: 0,
       height: 0,
-      time: 40, // Bắt đầu ở giữa chu kỳ chuyển động để không trùng lặp
+      time: 40,
       drawn: new Array(total).fill(reduceMotion ? 1 : 0),
       pointer: { x: 0, y: 0, amount: 0, on: false },
     };
 
     function getCurrentColor() {
-      const isDark = document.documentElement.classList.contains("dark");
-      // Tự động tinh chỉnh màu phù hợp cho Sáng và Tối:
-      // Chế độ sáng: Màu vàng hổ phách ấm (Amber Gold / Peach Bronze)
-      // Chế độ tối: Màu vàng ánh kim vũ trụ tỏa sáng rực rỡ (Celestial Starlight Gold)
-      return isDark ? "#F8C662" : "#D97706";
+      const isDark = document.documentElement.classList.contains('dark');
+      return isDark ? '#D4A853' : '#C98A32';
     }
 
     let color = getCurrentColor();
     let start = 0;
     let last = 0;
     let raf = 0;
-    let visible = true;
+    let visible = !document.hidden;
+    let paused = options.autoStart === false;
 
     const paint = () => drawLines(ctx, frame, shape, color);
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const width = window.innerWidth;
       const height = window.innerHeight;
       frame.width = width;
@@ -158,6 +148,7 @@
 
     const loop = (now) => {
       raf = 0;
+      if (paused || !visible) return;
       if (!start) {
         start = now;
         last = now;
@@ -178,29 +169,23 @@
       pointer.amount += ((pointer.on ? 1 : 0) - pointer.amount) * 0.08;
       paint();
 
-      const settling =
-        frame.drawn.some((d) => d < 1) ||
-        (pointer.amount > 0.001 && !pointer.on) ||
-        pointer.on;
-
-      if (visible && (speed > 0 || settling)) {
+      if (!reduceMotion && !paused && visible) {
         raf = requestAnimationFrame(loop);
       }
     };
 
     const play = () => {
-      if (!raf && visible && !reduceMotion) {
+      if (!raf && visible && !paused && !reduceMotion) {
         last = performance.now();
         raf = requestAnimationFrame(loop);
       }
     };
 
     resize();
-    window.addEventListener("resize", resize);
+    window.addEventListener('resize', resize);
 
-    // Lắng nghe di chuột toàn màn hình để rẽ các đường nét mượt mà
     const onMove = (event) => {
-      if (!shape.interactive) return;
+      if (!shape.interactive || paused) return;
       frame.pointer.x = event.clientX;
       frame.pointer.y = event.clientY;
       frame.pointer.on = true;
@@ -209,13 +194,13 @@
 
     const onLeave = () => {
       frame.pointer.on = false;
-      play();
     };
 
-    window.addEventListener("pointermove", onMove, { passive: true });
-    document.addEventListener("pointerleave", onLeave);
+    if (shape.interactive) {
+      window.addEventListener('pointermove', onMove, { passive: true });
+      document.addEventListener('pointerleave', onLeave);
+    }
 
-    // Lắng nghe thay đổi theme để chuyển màu ngay lập tức
     const observer = new MutationObserver(() => {
       const nextColor = getCurrentColor();
       if (nextColor !== color) {
@@ -223,26 +208,42 @@
         paint();
       }
     });
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
-    document.addEventListener("visibilitychange", () => {
+    const onVis = () => {
       visible = !document.hidden;
       if (visible) play();
-    });
+    };
+    document.addEventListener('visibilitychange', onVis);
 
-    play();
+    if (!paused) play();
 
     return {
-      destroy: () => {
-        cancelAnimationFrame(raf);
-        window.removeEventListener("resize", resize);
-        window.removeEventListener("pointermove", onMove);
-        document.removeEventListener("pointerleave", onLeave);
-        observer.disconnect();
+      pause: () => {
+        paused = true;
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      },
+      resume: () => {
+        if (!paused) return;
+        paused = false;
+        resize();
+        play();
       },
       setColor: (newColor) => {
         color = newColor;
         paint();
+      },
+      destroy: () => {
+        paused = true;
+        if (raf) cancelAnimationFrame(raf);
+        window.removeEventListener('resize', resize);
+        window.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerleave', onLeave);
+        document.removeEventListener('visibilitychange', onVis);
+        observer.disconnect();
       }
     };
   }

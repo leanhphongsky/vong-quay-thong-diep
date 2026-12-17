@@ -12,15 +12,15 @@ class SoundEngine {
   }
 
   init() {
-    if (!this.ctx) {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (AudioContext) {
-        this.ctx = new AudioContext();
+    try {
+      if (!this.ctx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) this.ctx = new AudioContext();
       }
-    }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume();
-    }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    } catch (_) {}
   }
 
   toggleMute() {
@@ -48,14 +48,17 @@ class SoundEngine {
       osc.frequency.setValueAtTime(540, now);
       osc.frequency.exponentialRampToValueAtTime(320, now + 0.035);
 
-      gain.gain.setValueAtTime(0.045, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+      // Keep UI feedback audible without the sharp, glassy edge that can
+      // become tiring when several controls are tapped in quick succession.
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.026, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
 
       osc.connect(gain);
       gain.connect(this.ctx.destination);
 
       osc.start(now);
-      osc.stop(now + 0.04);
+      osc.stop(now + 0.065);
     } catch (_) {}
   }
 
@@ -78,14 +81,15 @@ class SoundEngine {
       osc.frequency.setValueAtTime(baseFreq, now);
       osc.frequency.exponentialRampToValueAtTime(220, now + 0.025);
 
-      gain.gain.setValueAtTime(0.035, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.025);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.018, now + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
 
       osc.connect(gain);
       gain.connect(this.ctx.destination);
 
       osc.start(now);
-      osc.stop(now + 0.028);
+      osc.stop(now + 0.05);
     } catch (_) {}
   }
 
@@ -98,9 +102,9 @@ class SoundEngine {
     const now = this.ctx.currentTime;
     // Tần số 528Hz (Tình yêu & Phục hồi) + 792Hz (Hài âm thuần khiết)
     const tones = [
-      { freq: 528, gain: 0.06, decay: 1.1 },
-      { freq: 792, gain: 0.03, decay: 0.9 },
-      { freq: 1056, gain: 0.015, decay: 0.7 }
+      { freq: 528, gain: 0.042, decay: 1.1 },
+      { freq: 792, gain: 0.021, decay: 0.9 },
+      { freq: 1056, gain: 0.010, decay: 0.7 }
     ];
 
     try {
@@ -112,7 +116,7 @@ class SoundEngine {
         osc.frequency.setValueAtTime(t.freq, now);
 
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(t.gain, now + 0.03); // Soft attack 30ms
+        gain.gain.linearRampToValueAtTime(t.gain, now + 0.06); // Soft attack 60ms
         gain.gain.exponentialRampToValueAtTime(0.0001, now + t.decay);
 
         osc.connect(gain);
@@ -132,7 +136,7 @@ class SoundEngine {
 
     const now = this.ctx.currentTime;
     const freqs = [432, 864, 1296, 1728]; // Chuỗi hài âm thiền định
-    const gains = [0.18, 0.09, 0.045, 0.02];
+    const gains = [0.085, 0.042, 0.021, 0.009];
 
     try {
       freqs.forEach((freq, idx) => {
@@ -144,14 +148,14 @@ class SoundEngine {
         osc.frequency.linearRampToValueAtTime(freq * 0.998, now + 3.2);
 
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(gains[idx], now + 0.04);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
+        gain.gain.linearRampToValueAtTime(gains[idx], now + 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
 
         osc.connect(gain);
         gain.connect(this.ctx.destination);
 
         osc.start(now);
-        osc.stop(now + 3.3);
+        osc.stop(now + 3.5);
       });
     } catch (_) {}
   }

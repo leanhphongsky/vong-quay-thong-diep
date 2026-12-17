@@ -2,13 +2,28 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Đăng Nhập — Vòng Quay Thông Điệp Sống</title>
+  <meta name="description" content="Đăng nhập để lưu hành trình, thông điệp và những suy ngẫm của bạn trên Vòng Quay Thông Điệp Sống.">
+  <meta name="theme-color" content="#fffdf9" id="themeColorMeta">
+  <meta property="og:title" content="Vòng Quay Thông Điệp Sống — Đăng nhập">
+  <meta property="og:description" content="Lưu hành trình và những suy ngẫm từ 7 vòng quay thông điệp cùng TS. Sunny Đặng Phương.">
+  <meta property="og:image" content="images/og-cover.jpg">
+  <meta property="og:type" content="website">
+  <script>
+    try {
+      document.documentElement.classList.toggle('dark', localStorage.getItem('vqtd_theme') === 'dark');
+    } catch (_) {}
+  </script>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/aos.css">
   <link rel="stylesheet" href="css/global.css">
   <style>
     body {
-      background: radial-gradient(circle at 50% 20%, #FFFDF9 0%, #FFF3EB 55%, #FDE3D6 100%);
+      background: radial-gradient(circle at 50% 20%, var(--bg-primary) 0%, var(--bg-subtle) 55%, var(--bg-hover) 100%);
       min-height: 100vh;
       display: flex;
       align-items: center;
@@ -16,6 +31,32 @@
       padding: var(--sp-lg);
       padding-top: 24px;
       padding-bottom: 24px;
+    }
+
+    .auth-theme-toggle {
+      position: fixed;
+      top: max(16px, env(safe-area-inset-top));
+      right: max(16px, env(safe-area-inset-right));
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 42px;
+      height: 42px;
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      background: var(--bg-card);
+      color: var(--text-body);
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+    }
+
+    .auth-theme-toggle:focus-visible,
+    .auth-tab:focus-visible,
+    .btn-submit:focus-visible,
+    .back-home a:focus-visible {
+      outline: 3px solid var(--accent-ink, var(--accent));
+      outline-offset: 3px;
     }
 
     .auth-box {
@@ -30,7 +71,7 @@
     }
 
     .auth-header {
-      background: linear-gradient(135deg, var(--accent) 0%, #E6885C 50%, var(--accent-gold) 100%);
+      background: linear-gradient(135deg, #123e3c 0%, #075e59 100%);
       padding: 30px 24px 22px;
       text-align: center;
       color: white;
@@ -40,11 +81,10 @@
       font-size: 2.4rem;
       margin-bottom: 6px;
       display: inline-block;
-      animation: spin-gentle 18s linear infinite;
     }
 
     .auth-header h1 {
-      font-family: 'Plus Jakarta Sans', 'Be Vietnam Pro', sans-serif;
+      font-family: 'Playfair Display', Georgia, serif;
       color: white;
       margin-bottom: 6px;
       line-height: 1.25;
@@ -67,9 +107,9 @@
     .auth-brand-line-2 {
       display: block;
       white-space: nowrap;
-      font-size: 1.2rem;
+      font-size: clamp(1rem, 4.5vw, 1.2rem);
       font-weight: 800;
-      letter-spacing: 1.2px;
+      letter-spacing: 0.6px;
       color: #FDE68A;
       text-transform: uppercase;
     }
@@ -96,11 +136,16 @@
       transition: all 0.2s ease;
       border-bottom: 3px solid transparent;
       user-select: none;
+      background: transparent;
+      border-top: 0;
+      border-left: 0;
+      border-right: 0;
+      font-family: inherit;
     }
 
     .auth-tab.active {
-      color: var(--accent);
-      border-bottom-color: var(--accent);
+      color: var(--accent-ink);
+      border-bottom-color: var(--accent-ink);
       background: var(--bg-card);
     }
 
@@ -133,7 +178,7 @@
       padding: 12px 16px;
       border: 1.5px solid var(--border);
       border-radius: var(--r-md);
-      font-size: 0.9rem;
+      font-size: 16px;
       color: var(--text-primary);
       background: var(--bg-card);
       outline: none;
@@ -141,22 +186,22 @@
     }
 
     .form-control:focus {
-      border-color: var(--accent);
+      border-color: var(--accent-ink);
       box-shadow: 0 0 0 3px var(--accent-soft);
     }
 
     .btn-submit {
       width: 100%;
       height: 48px;
-      background: linear-gradient(135deg, var(--accent), var(--accent-light));
-      color: white;
+      background: var(--accent-ink);
+      color: var(--text-on-accent);
       border: none;
       border-radius: var(--r-pill);
       font-size: 0.95rem;
       font-weight: 800;
       letter-spacing: 0.5px;
       cursor: pointer;
-      box-shadow: 0 4px 16px rgba(212, 113, 74, 0.35);
+      box-shadow: 0 4px 16px rgba(7, 94, 89, 0.18);
       transition: transform 0.15s ease, box-shadow 0.15s ease;
       margin-top: 6px;
       display: flex;
@@ -174,7 +219,7 @@
 
     .btn-submit:hover:not(:disabled) {
       transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(212, 113, 74, 0.45);
+      box-shadow: 0 6px 20px rgba(7, 94, 89, 0.28);
     }
 
     .btn-submit:disabled {
@@ -240,9 +285,15 @@
       display: block;
     }
 
+    .dark .error-msg {
+      color: #ffb4ab;
+      background: #3c2024;
+      border-color: #7c3b42;
+    }
+
     .terms-text {
       text-align: center;
-      font-size: 0.75rem;
+      font-size: 13px;
       color: var(--text-muted);
       margin-top: 12px;
       line-height: 1.5;
@@ -260,7 +311,7 @@
     }
 
     .back-home a {
-      color: var(--accent);
+      color: var(--accent-ink);
       text-decoration: none;
       font-weight: 700;
     }
@@ -268,11 +319,16 @@
 </head>
 <body>
 
+  <button class="auth-theme-toggle" id="themeToggleBtn" type="button" aria-label="Chuyển sang giao diện tối" title="Đổi giao diện">
+    <span class="svg-icon-sm" id="themeIcon" data-svg="sun" aria-hidden="true"></span>
+  </button>
+
   <!-- Kokonut Background Paths Ribbon Canvas -->
   <div class="bg-paths-wrapper" id="bgPathsWrap" aria-hidden="true">
     <canvas id="bgPathsCanvas" class="bg-paths-canvas"></canvas>
   </div>
 
+  <main id="mainContent" style="width:100%;display:flex;justify-content:center;position:relative;z-index:1;">
   <div class="auth-box">
     <!-- Header -->
     <div class="auth-header">
@@ -285,65 +341,58 @@
     </div>
 
     <!-- Tabs -->
-    <div class="auth-tabs">
-      <div class="auth-tab active" data-tab="login" onclick="switchTab('login')">Đăng Nhập</div>
-      <div class="auth-tab" data-tab="register" onclick="switchTab('register')">Đăng Ký</div>
+    <div class="auth-tabs" role="tablist" aria-label="Tài khoản">
+      <button class="auth-tab active" id="loginTab" type="button" role="tab" aria-selected="true" aria-controls="loginForm" data-tab="login" onclick="switchTab('login')">Đăng Nhập</button>
+      <button class="auth-tab" id="registerTab" type="button" role="tab" aria-selected="false" aria-controls="registerForm" data-tab="register" tabindex="-1" onclick="switchTab('register')">Đăng Ký</button>
     </div>
 
     <!-- Body -->
     <div class="auth-body">
       <!-- Login Form -->
-      <div id="loginForm" class="auth-form active">
-        <div class="error-msg" id="loginError"></div>
+      <form id="loginForm" class="auth-form active" role="tabpanel" aria-labelledby="loginTab" onsubmit="event.preventDefault(); handleLogin();">
+        <div class="error-msg" id="loginError" role="alert"></div>
         <div class="form-group">
-          <label>Email</label>
-          <input type="email" id="loginEmail" class="form-control" placeholder="email@example.com" autocomplete="email">
+          <label for="loginEmail">Email</label>
+          <input type="email" id="loginEmail" class="form-control" placeholder="email@example.com" autocomplete="email" required>
         </div>
         <div class="form-group">
-          <label>Mật khẩu</label>
-          <input type="password" id="loginPassword" class="form-control" placeholder="••••••••" autocomplete="current-password">
+          <label for="loginPassword">Mật khẩu</label>
+          <input type="password" id="loginPassword" class="form-control" placeholder="••••••••" autocomplete="current-password" required>
         </div>
-        <button class="btn-submit" onclick="handleLogin()" id="loginBtn"><span class="svg-icon-sm" data-svg="compass"></span> Đăng Nhập</button>
+        <button class="btn-submit" type="submit" id="loginBtn"><span class="svg-icon-sm" data-svg="compass"></span> Đăng Nhập</button>
         
-        <div class="divider-text">hoặc</div>
-        
-        <button class="btn-guest" onclick="handleGuestLogin()">
-          <span class="svg-icon-sm" data-svg="user"></span>
-          <span>Trải Nghiệm Dưới Dạng Khách</span>
-        </button>
-
-        <div style="margin-top: 12px; text-align: center;">
-          <button type="button" class="btn-admin-link" onclick="handleAdminLogin()" style="background:none;border:none;color:var(--text-muted);font-size:0.78rem;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-weight:700;padding:6px 12px;border-radius:var(--r-pill);transition:all 0.2s ease;">
-            <span class="svg-icon-sm" data-svg="crown" style="color:var(--accent-gold);"></span>
-            <span>Đăng nhập quyền Admin (Sunny)</span>
-          </button>
-        </div>
-      </div>
+      </form>
 
       <!-- Register Form -->
-      <div id="registerForm" class="auth-form">
-        <div class="error-msg" id="registerError"></div>
+      <form id="registerForm" class="auth-form" role="tabpanel" aria-labelledby="registerTab" onsubmit="event.preventDefault(); handleRegister();">
+        <div class="error-msg" id="registerError" role="alert"></div>
         <div class="form-group">
-          <label>Tên của bạn</label>
-          <input type="text" id="registerName" class="form-control" placeholder="Ví dụ: Bình An" autocomplete="name">
+          <label for="registerName">Tên của bạn</label>
+          <input type="text" id="registerName" class="form-control" placeholder="Ví dụ: Bình An" autocomplete="name" required>
         </div>
         <div class="form-group">
-          <label>Email</label>
-          <input type="email" id="registerEmail" class="form-control" placeholder="email@example.com" autocomplete="email">
+          <label for="registerEmail">Email</label>
+          <input type="email" id="registerEmail" class="form-control" placeholder="email@example.com" autocomplete="email" required>
         </div>
         <div class="form-group">
-          <label>Mật khẩu</label>
-          <input type="password" id="registerPassword" class="form-control" placeholder="Ít nhất 6 ký tự" autocomplete="new-password">
+          <label for="registerPassword">Mật khẩu</label>
+          <input type="password" id="registerPassword" class="form-control" placeholder="Ít nhất 6 ký tự" autocomplete="new-password" minlength="6" required>
         </div>
-        <button class="btn-submit" onclick="handleRegister()" id="registerBtn"><span class="svg-icon-sm" data-svg="sparkles"></span> Tạo Tài Khoản</button>
+        <button class="btn-submit" type="submit" id="registerBtn"><span class="svg-icon-sm" data-svg="sparkles"></span> Tạo Tài Khoản</button>
         <p class="terms-text">Đăng ký tài khoản để đồng bộ chuỗi ngày quay và ghi chú của bạn lên Cloud.</p>
-      </div>
+      </form>
+
+      <div class="divider-text">hoặc</div>
+      <a class="btn-guest" href="spin.html?topic=tri-tam-khai-sang" style="text-decoration:none;">
+        <span class="svg-icon-sm" data-svg="compass"></span> Trải Nghiệm Ngay (Chế Độ Khách)
+      </a>
 
       <div class="back-home">
-        <span>←</span> <a href="spin.html">Vào thẳng vòng quay</a>
+        <a href="index.html">← Trang chủ giới thiệu</a>
       </div>
     </div>
   </div>
+  </main>
 
   <!-- Local & Offline-ready Supabase, GSAP & AOS -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -364,7 +413,8 @@
       interactive: true
     });
 
-    if (window.gsap) {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (window.gsap && !reducedMotion) {
       gsap.from('.auth-box', {
         y: 35,
         opacity: 0,
@@ -393,11 +443,16 @@
       document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
       const activeTabBtn = document.querySelector(`[data-tab="${tab}"]`);
+      document.querySelectorAll('.auth-tab').forEach(button => {
+        const selected = button === activeTabBtn;
+        button.setAttribute('aria-selected', selected ? 'true' : 'false');
+        button.tabIndex = selected ? 0 : -1;
+      });
       if (activeTabBtn) activeTabBtn.classList.add('active');
       const activeForm = document.getElementById(tab + 'Form');
       if (activeForm) {
         activeForm.classList.add('active');
-        if (window.gsap) {
+        if (window.gsap && !reducedMotion) {
           gsap.fromTo(activeForm,
             { opacity: 0, x: tab === 'login' ? -16 : 16 },
             { opacity: 1, x: 0, duration: 0.32, ease: 'power2.out' }
@@ -411,7 +466,7 @@
 
     // Kiểm tra đăng nhập
     getCurrentUser().then(u => {
-      if (u) location.href = 'spin.html';
+      if (u && u.id !== 'guest') location.href = 'spin.html';
     });
 
     function showError(formId, msg) {
@@ -431,22 +486,6 @@
       btn.textContent = 'Đang kết nối...';
 
       try {
-        // Tài khoản Admin Sunny chính thức
-        if (email.toLowerCase() === 'dangphuongvietnam@gmail.com' && pwd === '0987037068') {
-          if (typeof setAdminSession === 'function') setAdminSession(true);
-          saveUser({
-            id: 'admin_sunny',
-            name: 'TS. Sunny Đặng Phương',
-            email: 'dangphuongvietnam@gmail.com',
-            role: 'admin'
-          });
-          if (typeof loginWithEmail === 'function') {
-            try { await loginWithEmail(email, pwd); } catch (_) {}
-          }
-          location.href = 'spin.html';
-          return;
-        }
-
         await loginWithEmail(email, pwd);
         location.href = 'spin.html';
       } catch (err) {
@@ -469,10 +508,11 @@
       btn.textContent = 'Đang khởi tạo...';
 
       try {
-        await registerWithEmail(name, email, pwd);
-        try {
-          await loginWithEmail(email, pwd);
-        } catch (_) {}
+        const result = await registerWithEmail(name, email, pwd);
+        if (result.requiresEmailConfirmation) {
+          showError('registerError', 'Vui lòng kiểm tra email để xác nhận tài khoản, sau đó đăng nhập.');
+          return;
+        }
         location.href = 'spin.html';
       } catch (err) {
         showError('registerError', err.message || 'Tạo tài khoản thất bại.');
@@ -482,27 +522,31 @@
       }
     }
 
-    function handleGuestLogin() {
-      saveUser({ id: 'guest', name: 'Khách', email: '' });
-      location.href = 'spin.html';
-    }
 
-    function handleAdminLogin() {
-      const code = prompt('Nhập mật khẩu quản trị viên Sunny (dangphuongvietnam@gmail.com):', '0987037068');
-      if (code === '0987037068' || code === 'sunny2026' || code === 'admin' || code === 'sunny') {
-        if (typeof setAdminSession === 'function') setAdminSession(true);
-        saveUser({ id: 'admin_sunny', name: 'TS. Sunny Đặng Phương', email: 'dangphuongvietnam@gmail.com', role: 'admin' });
-        location.href = 'spin.html';
-      } else if (code !== null) {
-        showError('loginError', 'Mật mã quản trị viên không chính xác!');
-      }
+    const themeBtn = document.getElementById('themeToggleBtn');
+    const themeIcon = document.getElementById('themeIcon');
+    function applyTheme(theme) {
+      const isDark = theme === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      document.getElementById('themeColorMeta')?.setAttribute('content', isDark ? '#141925' : '#fffdf9');
+      if (themeIcon) themeIcon.setAttribute('data-svg', isDark ? 'moon' : 'sun');
+      if (themeBtn) themeBtn.setAttribute('aria-label', isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối');
+      if (window.Icons) Icons.renderAll();
     }
+    applyTheme(localStorage.getItem('vqtd_theme') || 'light');
+    themeBtn?.addEventListener('click', () => {
+      const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+      localStorage.setItem('vqtd_theme', next);
+      applyTheme(next);
+    });
 
-    document.addEventListener('keydown', e => {
-      if (e.key !== 'Enter') return;
-      const activeForm = document.querySelector('.auth-form.active').id;
-      if (activeForm === 'loginForm') handleLogin();
-      else handleRegister();
+    document.querySelector('.auth-tabs').addEventListener('keydown', e => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const next = e.key === 'Home' ? 'login' : e.key === 'End' ? 'register' :
+        document.activeElement.dataset.tab === 'login' ? 'register' : 'login';
+      switchTab(next);
+      document.querySelector(`[data-tab="${next}"]`).focus();
     });
   </script>
 </body>
