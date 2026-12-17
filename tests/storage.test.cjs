@@ -18,7 +18,7 @@ function storageHarness(options = {}) {
     from(table) {
       let action = 'select', payload, filters = [];
       const query = {
-        select() { return query; },
+        select(...fields) { query.selectedFields = fields; return query; },
         insert(value) { action = 'insert'; payload = value; return query; },
         update(value) { action = 'update'; payload = value; return query; },
         delete() { action = 'delete'; return query; },
@@ -27,7 +27,7 @@ function storageHarness(options = {}) {
         order() { return query; },
         single() { return query; },
         then(resolve, reject) {
-          state.calls.push({ table, action, payload, filters });
+          state.calls.push({ table, action, payload, filters, selectedFields: query.selectedFields || [] });
           let result = { data: null, error: null };
           if (table === 'profiles') result.data = state.profile || null;
           if (table === 'spin_history' || table === 'confessions') {
@@ -99,6 +99,20 @@ test('pending offline notes survive merge and retry only the matching card', asy
   await ctx.saveMessageNote(remote.spin_date, '', false, remote.topic_id);
   assert.equal(remote.note, '');
   assert.equal(remote.action_done, false);
+});
+
+test('history sync reads legacy rows without requesting removed columns', async () => {
+  const legacyRow = { user_id: 'user-1', spin_date: '2026-12-16', message_id: 101 };
+  const { ctx, state } = storageHarness({ rows: [legacyRow] });
+  await ctx.syncDataFromSupabase('user-1');
+  const synced = ctx.getLocalHistory()[0];
+  assert.equal(synced.date, '2026-12-16');
+  assert.equal(synced.messageId, 101);
+  assert.equal(synced.topicId, 'su-nghiep');
+  assert.equal(synced.note, '');
+  assert.equal(synced.actionDone, false);
+  const historySelect = state.calls.find(call => call.table === 'spin_history' && call.action === 'select');
+  assert.deepEqual(historySelect.selectedFields, ['*']);
 });
 
 test('offline spins retry with their notes and do not repeat an existing daily spin', async () => {

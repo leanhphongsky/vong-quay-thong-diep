@@ -1062,9 +1062,11 @@ function openCompanionTab(tabName) {
   if (!canMorph) { applyCompanionTab(tabName); return; }
 
   const col = document.getElementById('letterCompanionCol');
+  const artCol = card.querySelector('.letter-art-col');
+  const layout = card.querySelector('.letter-modal-layout');
+  const scrollBody = col?.querySelector('.companion-scroll-body');
   gsap.killTweensOf([card, col]);
   card.querySelectorAll('.companion-morph-old').forEach(node => node.remove());
-  const scrollBody = col?.querySelector('.companion-scroll-body');
   const outgoing = scrollBody?.querySelector('.companion-tab-content.active');
   let outgoingClone = null;
   if (outgoing && scrollBody) {
@@ -1077,67 +1079,85 @@ function openCompanionTab(tabName) {
     outgoingClone.style.left = '0';
     outgoingClone.style.width = '100%';
     outgoingClone.style.pointerEvents = 'none';
-    scrollBody.appendChild(outgoingClone);
   }
-  const layout = card.querySelector('.letter-modal-layout');
   const saved = {
-    height: card.style.height,
-    maxHeight: card.style.maxHeight,
     overflow: card.style.overflow,
-    layoutHeight: layout?.style.height || '',
-    layoutMaxHeight: layout?.style.maxHeight || '',
-    colHeight: col?.style.height || '',
-    colMaxHeight: col?.style.maxHeight || '',
-    colAlignSelf: col?.style.alignSelf || '',
-    colOverflow: col?.style.overflow || ''
+    layoutTransition: layout?.style.transition || '',
+    colTransition: col?.style.transition || '',
+    artTransition: artCol?.style.transition || '',
+    scrollTransition: scrollBody?.style.transition || ''
   };
   card.style.height = '';
   card.style.animation = 'none';
+  if (layout) layout.style.transition = 'none';
+  if (col) col.style.transition = 'none';
+  if (artCol) artCol.style.transition = 'none';
+  if (scrollBody) scrollBody.style.transition = 'none';
   const from = card.getBoundingClientRect().height;
-  const fromCol = col?.getBoundingClientRect().height || 0;
   applyCompanionTab(tabName);
-  // Measure with the flex percentage height and max-height temporarily released.
-  // Otherwise a taller panel is measured against the old, shorter flex box.
+  // Measure with every flex/max-height/scroll constraint released. Otherwise a
+  // taller tab is measured against the old, shorter flex box and growth stalls.
   card.style.height = 'auto';
   card.style.maxHeight = 'none';
   if (layout) {
     layout.style.height = 'auto';
     layout.style.maxHeight = 'none';
+    layout.style.flex = '0 0 auto';
   }
   if (col) {
     col.style.maxHeight = 'none';
     col.style.height = 'auto';
     col.style.alignSelf = 'flex-start';
+    col.style.overflow = 'visible';
   }
-  const to = Math.max(card.getBoundingClientRect().height, card.scrollHeight);
-  // Restore the inner panel immediately. Only the outer sheet is animated.
-  if (layout) {
-    layout.style.height = saved.layoutHeight;
-    layout.style.maxHeight = saved.layoutMaxHeight;
+  if (artCol) {
+    artCol.style.alignSelf = 'flex-start';
   }
-  if (col) {
-    col.style.height = saved.colHeight;
-    col.style.maxHeight = saved.colMaxHeight;
-    col.style.alignSelf = saved.colAlignSelf;
-    col.style.overflow = saved.colOverflow;
+  if (scrollBody) {
+    scrollBody.style.height = 'auto';
+    scrollBody.style.maxHeight = 'none';
+    scrollBody.style.overflowY = 'visible';
+    scrollBody.style.flex = '0 0 auto';
   }
+  // Append the absolute clone only after measuring so it cannot inflate the
+  // target through scrollHeight or overflow calculations.
+  const to = Math.max(card.getBoundingClientRect().height, 1);
+  if (outgoingClone && scrollBody) scrollBody.appendChild(outgoingClone);
   const content = document.getElementById('companionTab' + tabName.charAt(0).toUpperCase() + tabName.slice(1));
   const contentAnimation = content?.style.animation || '';
   const reset = () => {
-    card.style.height = saved.height;
-    card.style.maxHeight = saved.maxHeight;
+    // Keep the released geometry after the tween. Restoring the old CSS
+    // max-height here would immediately collapse a taller tab back to the
+    // shorter reflection height, making the growth look stuck.
+    card.style.height = 'auto';
+    card.style.maxHeight = 'none';
     card.style.overflow = saved.overflow;
     if (layout) {
-      layout.style.height = saved.layoutHeight;
-      layout.style.maxHeight = saved.layoutMaxHeight;
+      layout.style.height = 'auto';
+      layout.style.maxHeight = 'none';
+      layout.style.flex = '0 0 auto';
+      layout.style.transition = saved.layoutTransition;
     }
-    if (col) col.style.maxHeight = saved.colMaxHeight;
     if (col) {
-      col.style.height = saved.colHeight;
-      col.style.alignSelf = saved.colAlignSelf;
-      col.style.overflow = saved.colOverflow;
+      col.style.height = 'auto';
+      col.style.maxHeight = 'none';
+      col.style.alignSelf = 'flex-start';
+      col.style.overflow = 'visible';
+      col.style.transition = saved.colTransition;
+    }
+    if (artCol) {
+      artCol.style.alignSelf = 'flex-start';
+      artCol.style.transition = saved.artTransition;
+    }
+    if (scrollBody) {
+      scrollBody.style.height = 'auto';
+      scrollBody.style.maxHeight = 'none';
+      scrollBody.style.overflowY = 'visible';
+      scrollBody.style.flex = '0 0 auto';
+      scrollBody.style.transition = saved.scrollTransition;
     }
     if (content) content.style.animation = contentAnimation;
+    if (outgoingClone?.parentNode) outgoingClone.remove();
   };
 
   // Pin the starting height first (no jump), then tween explicitly to the target height.
@@ -1145,10 +1165,6 @@ function openCompanionTab(tabName) {
   // The growing target can be taller than the normal viewport cap. Keep the
   // cap released for the tween, otherwise CSS clamps the height on frame one.
   card.style.maxHeight = 'none';
-  if (layout) {
-    layout.style.height = 'auto';
-    layout.style.maxHeight = 'none';
-  }
   card.style.height = from + 'px';
   void card.offsetHeight;
   const growing = to > from;
@@ -1381,9 +1397,25 @@ function closeImageLightbox(event) {
 
 let hasPromptedReviewSession = sessionStorage.getItem('vqtd_review_prompted') === 'true';
 
+function clearCompanionMorphStyles() {
+  const card = document.getElementById('letterRevealCard');
+  if (!card) return;
+  card.querySelectorAll('.companion-morph-old').forEach(node => node.remove());
+  ['height', 'max-height', 'overflow', 'animation'].forEach(prop => card.style.removeProperty(prop));
+  const layout = card.querySelector('.letter-modal-layout');
+  const artCol = card.querySelector('.letter-art-col');
+  const col = document.getElementById('letterCompanionCol');
+  const scrollBody = col?.querySelector('.companion-scroll-body');
+  for (const node of [layout, artCol, col, scrollBody]) {
+    if (!node) continue;
+    ['height', 'max-height', 'overflow', 'overflow-y', 'flex', 'align-self', 'transition'].forEach(prop => node.style.removeProperty(prop));
+  }
+}
+
 function closeRitualModal() {
   const modal = document.getElementById('ritualModal');
   const onClosed = () => {
+    clearCompanionMorphStyles();
     checkTodaySpinStatus();
     triggerReviewPromptAfterSpin();
   };

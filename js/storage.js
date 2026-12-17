@@ -252,17 +252,21 @@ async function syncDataFromSupabase(userId) {
     let historyData = null;
     let hErr = null;
 
-    // Ưu tiên truy vấn có cột topic_id; tự động fallback nếu DB chưa nâng cấp schema
+    // Chọn toàn bộ cột để tương thích với cả schema cũ và schema đã nâng cấp.
+    // PostgREST trả các cột đang tồn tại, còn các thuộc tính tùy chọn bên dưới
+    // được suy ra khi thiếu (topic_id từ message_id, note/action_done từ local).
     const resWithTopic = await sbClient
       .from('spin_history')
-      .select('message_id, spin_date, topic_id, note, action_done')
+      .select('*')
       .eq('user_id', userId)
       .order('spin_date', { ascending: false });
 
-    if (resWithTopic.error && String(resWithTopic.error.message || '').includes('topic_id')) {
+    if (resWithTopic.error) {
+      // Older production tables may be missing topic_id, note, or action_done.
+      // Read only the original columns so a stale schema cannot break the app.
       const resLegacy = await sbClient
         .from('spin_history')
-        .select('message_id, spin_date, note, action_done')
+        .select('message_id, spin_date')
         .eq('user_id', userId)
         .order('spin_date', { ascending: false });
       historyData = resLegacy.data;
@@ -283,8 +287,8 @@ async function syncDataFromSupabase(userId) {
         }
         const payload = { user_id: userId, message_id: item.messageId, spin_date: item.date, topic_id: item.topicId, note: item.note || '', action_done: !!item.actionDone };
         let result = await sbClient.from('spin_history').insert(payload);
-        if (result.error && String(result.error.message || '').includes('topic_id')) {
-          const { topic_id, ...legacyPayload } = payload;
+        if (result.error) {
+          const legacyPayload = { user_id: userId, message_id: item.messageId, spin_date: item.date };
           result = await sbClient.from('spin_history').insert(legacyPayload);
         }
         if (!result.error) {
@@ -390,7 +394,7 @@ async function recordSpinToCloud(messageId, topicId = null) {
         spin_date: today,
         topic_id: tId
       });
-      if (insErr && String(insErr.message || '').includes('topic_id')) {
+      if (insErr) {
         const fallback = await sbClient.from('spin_history').insert({
           user_id: user.id,
           message_id: messageId,
