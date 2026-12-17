@@ -1052,7 +1052,38 @@ function openRitualModal(msg) {
 
 let currentCompanionTab = 'reflection';
 
+// Chuyển tab với hiệu ứng morph: khung thư co/giãn mượt sang chiều cao mới,
+// nội dung tab mới hiện dần. Bỏ qua khi chưa mở modal, giảm chuyển động hoặc thiếu GSAP.
 function openCompanionTab(tabName) {
+  const card = document.getElementById('letterRevealCard');
+  const modal = document.getElementById('ritualModal');
+  const canMorph = window.gsap && card && modal && modal.classList.contains('show')
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    && currentCompanionTab !== tabName;
+  if (!canMorph) { applyCompanionTab(tabName); return; }
+
+  gsap.killTweensOf(card);
+  card.style.height = '';
+  const from = card.offsetHeight;
+  applyCompanionTab(tabName);
+  const to = card.offsetHeight;
+  const content = document.getElementById(`companionTab${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`);
+
+  if (content) {
+    gsap.fromTo(content, { opacity: 0, y: 14, scale: 0.97 },
+      { opacity: 1, y: 0, scale: 1, duration: 0.45, delay: 0.1, ease: 'power3.out', clearProps: 'opacity,transform' });
+  }
+  if (from && to && Math.abs(from - to) > 2) {
+    card.style.overflow = 'hidden';
+    gsap.fromTo(card, { height: from }, {
+      height: to, duration: 0.5, ease: 'power3.inOut',
+      onComplete: () => { card.style.height = ''; card.style.overflow = ''; },
+      onInterrupt: () => { card.style.height = ''; card.style.overflow = ''; }
+    });
+  }
+}
+
+function applyCompanionTab(tabName) {
   const modalCard = document.getElementById('letterRevealCard');
   const companionCol = document.getElementById('letterCompanionCol');
   if (!companionCol) return;
