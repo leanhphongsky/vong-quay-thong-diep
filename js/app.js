@@ -1109,8 +1109,18 @@ function openCompanionTab(tabName) {
     col.style.height = 'auto';
     col.style.alignSelf = 'flex-start';
   }
-  const to = card.getBoundingClientRect().height;
-  const toCol = col?.getBoundingClientRect().height || fromCol;
+  const to = Math.max(card.getBoundingClientRect().height, card.scrollHeight);
+  // Restore the inner panel immediately. Only the outer sheet is animated.
+  if (layout) {
+    layout.style.height = saved.layoutHeight;
+    layout.style.maxHeight = saved.layoutMaxHeight;
+  }
+  if (col) {
+    col.style.height = saved.colHeight;
+    col.style.maxHeight = saved.colMaxHeight;
+    col.style.alignSelf = saved.colAlignSelf;
+    col.style.overflow = saved.colOverflow;
+  }
   const content = document.getElementById('companionTab' + tabName.charAt(0).toUpperCase() + tabName.slice(1));
   const contentAnimation = content?.style.animation || '';
   const reset = () => {
@@ -1140,14 +1150,6 @@ function openCompanionTab(tabName) {
     height: to, duration: growing ? 0.6 : 0.5, ease: 'power3.inOut',
     onComplete: reset, onInterrupt: reset
   });
-  if (col) {
-    col.style.height = `${fromCol}px`;
-    col.style.overflow = 'hidden';
-    gsap.fromTo(col,
-      { height: fromCol, scale: growing ? 0.985 : 1.01, transformOrigin: '50% 50%' },
-      { height: toCol, scale: 1, duration: growing ? 0.6 : 0.5, ease: 'power3.inOut', clearProps: 'transform' }
-    );
-  }
   if (content) {
     // The legacy keyframe on .active otherwise wins over GSAP's opacity and
     // transform during the crossfade.
