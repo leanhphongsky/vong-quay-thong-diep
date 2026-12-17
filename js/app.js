@@ -1064,18 +1064,44 @@ function openCompanionTab(tabName) {
 
   const col = document.getElementById('letterCompanionCol');
   gsap.killTweensOf([card, col]);
+  const layout = card.querySelector('.letter-modal-layout');
+  const saved = {
+    height: card.style.height,
+    maxHeight: card.style.maxHeight,
+    overflow: card.style.overflow,
+    layoutHeight: layout?.style.height || '',
+    layoutMaxHeight: layout?.style.maxHeight || '',
+    colMaxHeight: col?.style.maxHeight || ''
+  };
   card.style.height = '';
   card.style.animation = 'none';
   const from = card.getBoundingClientRect().height;
   applyCompanionTab(tabName);
-  // Force layout so the target height is measured with the new tab in place.
+  // Measure with the flex percentage height and max-height temporarily released.
+  // Otherwise a taller panel is measured against the old, shorter flex box.
   card.style.height = 'auto';
+  card.style.maxHeight = 'none';
+  if (layout) {
+    layout.style.height = 'auto';
+    layout.style.maxHeight = 'none';
+  }
+  if (col) col.style.maxHeight = 'none';
   const to = card.getBoundingClientRect().height;
   const content = document.getElementById('companionTab' + tabName.charAt(0).toUpperCase() + tabName.slice(1));
-  const reset = () => { card.style.height = ''; card.style.overflow = ''; };
+  const reset = () => {
+    card.style.height = saved.height;
+    card.style.maxHeight = saved.maxHeight;
+    card.style.overflow = saved.overflow;
+    if (layout) {
+      layout.style.height = saved.layoutHeight;
+      layout.style.maxHeight = saved.layoutMaxHeight;
+    }
+    if (col) col.style.maxHeight = saved.colMaxHeight;
+  };
 
   // Pin the starting height first (no jump), then tween explicitly to the target height.
   card.style.overflow = 'hidden';
+  card.style.maxHeight = saved.maxHeight;
   card.style.height = from + 'px';
   void card.offsetHeight;
   const growing = to > from;
