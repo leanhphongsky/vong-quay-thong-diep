@@ -1064,6 +1064,22 @@ function openCompanionTab(tabName) {
 
   const col = document.getElementById('letterCompanionCol');
   gsap.killTweensOf([card, col]);
+  card.querySelectorAll('.companion-morph-old').forEach(node => node.remove());
+  const scrollBody = col?.querySelector('.companion-scroll-body');
+  const outgoing = scrollBody?.querySelector('.companion-tab-content.active');
+  let outgoingClone = null;
+  if (outgoing && scrollBody) {
+    outgoingClone = outgoing.cloneNode(true);
+    outgoingClone.removeAttribute('id');
+    outgoingClone.setAttribute('aria-hidden', 'true');
+    outgoingClone.classList.remove('active');
+    outgoingClone.classList.add('companion-morph-old');
+    outgoingClone.style.top = `${outgoing.offsetTop}px`;
+    outgoingClone.style.left = '0';
+    outgoingClone.style.width = '100%';
+    outgoingClone.style.pointerEvents = 'none';
+    scrollBody.appendChild(outgoingClone);
+  }
   const layout = card.querySelector('.letter-modal-layout');
   const saved = {
     height: card.style.height,
@@ -1114,8 +1130,18 @@ function openCompanionTab(tabName) {
       { scale: 1, duration: 0.55, ease: 'back.out(1.6)', clearProps: 'transform' });
   }
   if (content) {
+    gsap.set(content, { opacity: 0, y: growing ? 18 : 10 });
     gsap.fromTo(content, { opacity: 0, y: growing ? 24 : 12 },
       { opacity: 1, y: 0, duration: 0.45, delay: 0.12, ease: 'power3.out', clearProps: 'opacity,transform' });
+  }
+  if (outgoingClone) {
+    gsap.to(outgoingClone, {
+      opacity: 0,
+      y: growing ? -10 : -6,
+      duration: 0.24,
+      ease: 'power2.out',
+      onComplete: () => outgoingClone.remove()
+    });
   }
 }
 function applyCompanionTab(tabName) {
