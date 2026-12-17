@@ -1056,8 +1056,7 @@ let currentCompanionTab = 'reflection';
 // nội dung tab mới hiện dần. Bỏ qua khi chưa mở modal, giảm chuyển động hoặc thiếu GSAP.
 function openCompanionTab(tabName) {
   const card = document.getElementById('letterRevealCard');
-  const modal = document.getElementById('ritualModal');
-  const canMorph = window.gsap && card && modal && modal.classList.contains('show')
+  const canMorph = window.gsap && card && card.classList.contains('show')
     && !matchMedia('(prefers-reduced-motion: reduce)').matches
     && currentCompanionTab !== tabName;
   if (!canMorph) { applyCompanionTab(tabName); return; }
@@ -1104,6 +1103,7 @@ function openCompanionTab(tabName) {
   if (col) col.style.maxHeight = 'none';
   const to = card.getBoundingClientRect().height;
   const content = document.getElementById('companionTab' + tabName.charAt(0).toUpperCase() + tabName.slice(1));
+  const contentAnimation = content?.style.animation || '';
   const reset = () => {
     card.style.height = saved.height;
     card.style.maxHeight = saved.maxHeight;
@@ -1113,6 +1113,7 @@ function openCompanionTab(tabName) {
       layout.style.maxHeight = saved.layoutMaxHeight;
     }
     if (col) col.style.maxHeight = saved.colMaxHeight;
+    if (content) content.style.animation = contentAnimation;
   };
 
   // Pin the starting height first (no jump), then tween explicitly to the target height.
@@ -1130,6 +1131,9 @@ function openCompanionTab(tabName) {
       { scale: 1, duration: 0.55, ease: 'back.out(1.6)', clearProps: 'transform' });
   }
   if (content) {
+    // The legacy keyframe on .active otherwise wins over GSAP's opacity and
+    // transform during the crossfade.
+    content.style.animation = 'none';
     gsap.set(content, { opacity: 0, y: growing ? 18 : 10 });
     gsap.fromTo(content, { opacity: 0, y: growing ? 24 : 12 },
       { opacity: 1, y: 0, duration: 0.45, delay: 0.12, ease: 'power3.out', clearProps: 'opacity,transform' });
