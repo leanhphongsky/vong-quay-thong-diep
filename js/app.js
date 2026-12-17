@@ -1062,27 +1062,36 @@ function openCompanionTab(tabName) {
     && currentCompanionTab !== tabName;
   if (!canMorph) { applyCompanionTab(tabName); return; }
 
-  gsap.killTweensOf(card);
+  const col = document.getElementById('letterCompanionCol');
+  gsap.killTweensOf([card, col]);
   card.style.height = '';
-  const from = card.offsetHeight;
+  card.style.animation = 'none';
+  const from = card.getBoundingClientRect().height;
   applyCompanionTab(tabName);
-  const to = card.offsetHeight;
-  const content = document.getElementById(`companionTab${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`);
+  // Force layout so the target height is measured with the new tab in place.
+  card.style.height = 'auto';
+  const to = card.getBoundingClientRect().height;
+  const content = document.getElementById('companionTab' + tabName.charAt(0).toUpperCase() + tabName.slice(1));
+  const reset = () => { card.style.height = ''; card.style.overflow = ''; };
 
-  if (content) {
-    gsap.fromTo(content, { opacity: 0, y: 14, scale: 0.97 },
-      { opacity: 1, y: 0, scale: 1, duration: 0.45, delay: 0.1, ease: 'power3.out', clearProps: 'opacity,transform' });
+  // Pin the starting height first (no jump), then tween explicitly to the target height.
+  card.style.overflow = 'hidden';
+  card.style.height = from + 'px';
+  void card.offsetHeight;
+  const growing = to > from;
+  gsap.to(card, {
+    height: to, duration: growing ? 0.6 : 0.5, ease: 'power3.inOut',
+    onComplete: reset, onInterrupt: reset
+  });
+  if (col) {
+    gsap.fromTo(col, { scale: growing ? 0.97 : 1.02, transformOrigin: '50% 50%' },
+      { scale: 1, duration: 0.55, ease: 'back.out(1.6)', clearProps: 'transform' });
   }
-  if (from && to && Math.abs(from - to) > 2) {
-    card.style.overflow = 'hidden';
-    gsap.fromTo(card, { height: from }, {
-      height: to, duration: 0.5, ease: 'power3.inOut',
-      onComplete: () => { card.style.height = ''; card.style.overflow = ''; },
-      onInterrupt: () => { card.style.height = ''; card.style.overflow = ''; }
-    });
+  if (content) {
+    gsap.fromTo(content, { opacity: 0, y: growing ? 24 : 12 },
+      { opacity: 1, y: 0, duration: 0.45, delay: 0.12, ease: 'power3.out', clearProps: 'opacity,transform' });
   }
 }
-
 function applyCompanionTab(tabName) {
   const modalCard = document.getElementById('letterRevealCard');
   const companionCol = document.getElementById('letterCompanionCol');

@@ -4578,7 +4578,7 @@ input[type="range"] { min-height: 28px; accent-color: var(--accent); }
   text-decoration: underline;
 }
 
-/* Morph khi chuy?n tab trong lá thu */
+/* Morph on tab switch inside the letter modal */
 .letter-sheet-card { will-change: height; }
 .dock-action-btn { transition: background-color .35s ease, color .35s ease, border-color .35s ease, transform .35s cubic-bezier(.34,1.56,.64,1), box-shadow .35s ease; }
 .dock-action-btn.active { transform: translateY(-2px) scale(1.03); box-shadow: var(--shadow-sm); }
