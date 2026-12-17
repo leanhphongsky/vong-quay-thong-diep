@@ -1086,11 +1086,15 @@ function openCompanionTab(tabName) {
     overflow: card.style.overflow,
     layoutHeight: layout?.style.height || '',
     layoutMaxHeight: layout?.style.maxHeight || '',
-    colMaxHeight: col?.style.maxHeight || ''
+    colHeight: col?.style.height || '',
+    colMaxHeight: col?.style.maxHeight || '',
+    colAlignSelf: col?.style.alignSelf || '',
+    colOverflow: col?.style.overflow || ''
   };
   card.style.height = '';
   card.style.animation = 'none';
   const from = card.getBoundingClientRect().height;
+  const fromCol = col?.getBoundingClientRect().height || 0;
   applyCompanionTab(tabName);
   // Measure with the flex percentage height and max-height temporarily released.
   // Otherwise a taller panel is measured against the old, shorter flex box.
@@ -1100,8 +1104,13 @@ function openCompanionTab(tabName) {
     layout.style.height = 'auto';
     layout.style.maxHeight = 'none';
   }
-  if (col) col.style.maxHeight = 'none';
+  if (col) {
+    col.style.maxHeight = 'none';
+    col.style.height = 'auto';
+    col.style.alignSelf = 'flex-start';
+  }
   const to = card.getBoundingClientRect().height;
+  const toCol = col?.getBoundingClientRect().height || fromCol;
   const content = document.getElementById('companionTab' + tabName.charAt(0).toUpperCase() + tabName.slice(1));
   const contentAnimation = content?.style.animation || '';
   const reset = () => {
@@ -1113,6 +1122,11 @@ function openCompanionTab(tabName) {
       layout.style.maxHeight = saved.layoutMaxHeight;
     }
     if (col) col.style.maxHeight = saved.colMaxHeight;
+    if (col) {
+      col.style.height = saved.colHeight;
+      col.style.alignSelf = saved.colAlignSelf;
+      col.style.overflow = saved.colOverflow;
+    }
     if (content) content.style.animation = contentAnimation;
   };
 
@@ -1127,8 +1141,12 @@ function openCompanionTab(tabName) {
     onComplete: reset, onInterrupt: reset
   });
   if (col) {
-    gsap.fromTo(col, { scale: growing ? 0.97 : 1.02, transformOrigin: '50% 50%' },
-      { scale: 1, duration: 0.55, ease: 'back.out(1.6)', clearProps: 'transform' });
+    col.style.height = `${fromCol}px`;
+    col.style.overflow = 'hidden';
+    gsap.fromTo(col,
+      { height: fromCol, scale: growing ? 0.985 : 1.01, transformOrigin: '50% 50%' },
+      { height: toCol, scale: 1, duration: growing ? 0.6 : 0.5, ease: 'power3.inOut', clearProps: 'transform' }
+    );
   }
   if (content) {
     // The legacy keyframe on .active otherwise wins over GSAP's opacity and
