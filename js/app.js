@@ -1119,10 +1119,28 @@ function openCompanionTab(tabName) {
     scrollBody.style.overflowY = 'visible';
     scrollBody.style.flex = '0 0 auto';
   }
-  // Append the absolute clone only after measuring so it cannot inflate the
-  // target through scrollHeight or overflow calculations.
-  const to = Math.max(card.getBoundingClientRect().height, 1);
+  // Pin the starting height before measuring. With the card held at its
+  // original height, the released inner flex layout expands to the new
+  // panel's natural height and exposes that value through scrollHeight.
   if (outgoingClone && scrollBody) scrollBody.appendChild(outgoingClone);
+  card.style.overflow = 'hidden';
+  card.style.maxHeight = 'none';
+  card.style.height = from + 'px';
+  void card.offsetHeight;
+  const dock = card.querySelector('.letter-action-dock');
+  const cardStyle = getComputedStyle(card);
+  const dockStyle = dock ? getComputedStyle(dock) : null;
+  const cardChrome = (parseFloat(cardStyle.paddingTop) || 0)
+    + (parseFloat(cardStyle.paddingBottom) || 0)
+    + (parseFloat(cardStyle.borderTopWidth) || 0)
+    + (parseFloat(cardStyle.borderBottomWidth) || 0);
+  const dockHeight = dock?.getBoundingClientRect().height || 0;
+  const dockGap = parseFloat(dockStyle?.marginTop || '0') || 0;
+  const layoutHeight = layout?.getBoundingClientRect().height || 0;
+  const naturalCardHeight = layoutHeight > 0
+    ? layoutHeight + cardChrome + dockGap + dockHeight
+    : card.scrollHeight;
+  const to = Math.max(naturalCardHeight, 1);
   const content = document.getElementById('companionTab' + tabName.charAt(0).toUpperCase() + tabName.slice(1));
   const contentAnimation = content?.style.animation || '';
   const reset = () => {
@@ -1160,13 +1178,7 @@ function openCompanionTab(tabName) {
     if (outgoingClone?.parentNode) outgoingClone.remove();
   };
 
-  // Pin the starting height first (no jump), then tween explicitly to the target height.
-  card.style.overflow = 'hidden';
-  // The growing target can be taller than the normal viewport cap. Keep the
-  // cap released for the tween, otherwise CSS clamps the height on frame one.
-  card.style.maxHeight = 'none';
-  card.style.height = from + 'px';
-  void card.offsetHeight;
+  // Tween explicitly from the pinned start to the natural target height.
   const growing = to > from;
   gsap.to(card, {
     height: to, duration: growing ? 0.6 : 0.5, ease: 'power3.inOut',
@@ -1202,10 +1214,15 @@ function applyCompanionTab(tabName) {
   const activeBtn = document.getElementById(`btnDock${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`);
   if (activeBtn) activeBtn.classList.add('active');
 
-  // Update active tab panel
-  document.querySelectorAll('.companion-tab-content').forEach(tc => tc.classList.remove('active'));
   const targetTab = document.getElementById(`companionTab${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`);
-  if (targetTab) targetTab.classList.add('active');
+  // Keep the class and native hidden state in sync in the same turn. The
+  // accessibility observer mirrors this later, which is too late for the
+  // morph measurement and leaves the newly selected panel at display:none.
+  document.querySelectorAll('.companion-tab-content').forEach(tc => {
+    const active = tc === targetTab;
+    tc.classList.toggle('active', active);
+    tc.hidden = !active;
+  });
 
   // Update header tag
   const headerTag = document.getElementById('companionHeaderTag');
